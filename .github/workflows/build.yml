@@ -6,6 +6,7 @@ on:
       - '.github/workflows/build.yml'
       - 'app/**'
       - 'settings.gradle'
+      - 'gradle.properties'
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -21,5 +22,5 @@ jobs:
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BORA-TALK-1.0
+          name: BORA-TALK-2.0
           path: app/build/outputs/apk/debug/app-debug.apk
