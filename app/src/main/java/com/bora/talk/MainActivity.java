@@ -9,12 +9,14 @@ import com.google.mlkit.common.model.DownloadConditions;
 public class MainActivity extends Activity {
  String[] names={"한국어","영어","일본어","중국어","베트남어"};
  String[] codes={"ko","en","ja","zh","vi"};
- Translator client; boolean busy=false;
+ Translator client; boolean busy=false; String screenSource,screenTarget;
  public void onCreate(Bundle b){super.onCreate(b);
  ScrollView scroll=new ScrollView(this); LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(32,64,32,32); root.setBackgroundColor(Color.rgb(247,244,255)); scroll.addView(root); setContentView(scroll);
  TextView title=new TextView(this); title.setText("BORA TALK"); title.setTextSize(32); title.setTextColor(0xff6942b8); root.addView(title);
  TextView status=new TextView(this); status.setText("언어팩을 준비하면 오프라인 번역 가능"); root.addView(status);
- Spinner from=new Spinner(this),to=new Spinner(this); for(Spinner s:new Spinner[]{from,to}){ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names);s.setAdapter(a);root.addView(s);} to.setSelection(1);
+ Spinner from=new Spinner(this),to=new Spinner(this); for(Spinner s:new Spinner[]{from,to}){ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names);s.setAdapter(a);root.addView(s);} from.setSelection(1);to.setSelection(0);
+ Button screen=new Button(this);screen.setText("실시간 화면 번역 시작");root.addView(screen);Button stop=new Button(this);stop.setText("화면 번역 종료");root.addView(stop);stop.setOnClickListener(v->stopService(new android.content.Intent(this,ScreenService.class)));
+ screen.setOnClickListener(v->{if(busy)return;if(!android.provider.Settings.canDrawOverlays(this)){startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));status.setText("다른 앱 위에 표시 허용 후 다시 시작하세요");return;}screenSource=codes[from.getSelectedItemPosition()];screenTarget=codes[to.getSelectedItemPosition()];if(screenSource.equals(screenTarget)){status.setText("서로 다른 언어를 선택하세요");return;}if(client!=null)client.close();client=make(from,to);busy=true;client.downloadModelIfNeeded(new DownloadConditions.Builder().build()).addOnSuccessListener(x->{busy=false;startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),44);}).addOnFailureListener(e->{busy=false;status.setText("언어팩 준비 실패");});});
  EditText input=new EditText(this);input.setHint("번역할 문장");input.setMinLines(4);root.addView(input);
  Button download=new Button(this);download.setText("언어팩 준비");root.addView(download);
  Button translate=new Button(this);translate.setText("번역");root.addView(translate);
@@ -23,5 +25,6 @@ public class MainActivity extends Activity {
  translate.setOnClickListener(v->{if(busy)return;String value=input.getText().toString();if(from.getSelectedItemPosition()==to.getSelectedItemPosition()){output.setText(value);return;}if(client!=null)client.close();client=make(from,to);busy=true;client.translate(value).addOnSuccessListener(x->{busy=false;output.setText(x);}).addOnFailureListener(e->{busy=false;status.setText("언어팩을 먼저 준비해 주세요: "+e.getMessage());});});
  }
  Translator make(Spinner f,Spinner t){return Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(codes[f.getSelectedItemPosition()]).setTargetLanguage(codes[t.getSelectedItemPosition()]).build());}
+ protected void onActivityResult(int request,int result,android.content.Intent data){super.onActivityResult(request,result,data);if(request==44&&result==RESULT_OK&&data!=null){android.content.Intent i=new android.content.Intent(this,ScreenService.class);i.putExtra("result",result);i.putExtra("data",data);i.putExtra("source",screenSource);i.putExtra("target",screenTarget);startForegroundService(i);moveTaskToBack(true);}}
  protected void onDestroy(){if(client!=null)client.close();super.onDestroy();}
 }
